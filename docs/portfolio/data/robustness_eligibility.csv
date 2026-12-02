@@ -1,0 +1,14 @@
+model,cells,cells_eligible,nonpositive_forecasts,nonfinite_forecasts
+garch,24,24,0,0
+har_log,24,24,0,0
+har_log_vol,24,24,0,0
+ma5,24,24,0,0
+har_log_fb,18,18,0,0
+har_log_fb_mi,18,18,0,0
+har,24,16,159,0
+rw,24,16,173,0
+combo,24,12,166,0
+har_fb,18,8,374,0
+har_fb_mi,18,8,573,0
+m3,24,2,948,0
+har_vol,24,2,2337,0

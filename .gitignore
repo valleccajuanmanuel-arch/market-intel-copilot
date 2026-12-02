@@ -67,3 +67,7 @@ ENV/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Predicciones crudas de la Fase 1 de robustez: intermedio reproducible (36 MB)
+# Se regenera con: python -m src.robustness.run_phase1
+docs/robustness/data/*.parquet
