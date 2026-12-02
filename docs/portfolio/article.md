@@ -5,9 +5,10 @@
 I tested whether news sentiment, measured with FinBERT, improves next-day volatility forecasts
 beyond what price history already provides. It does not, and three numbers carry the finding.
 
-A persistence baseline — tomorrow's realized volatility equals today's — scores an out-of-sample
-R² of **0.8061**. The best model that includes sentiment scores **0.7403**. In permutation
-importance, five-day realized volatility is worth **0.5558** and the strongest FinBERT feature is
+A persistence baseline — tomorrow's volatility equals today's — scores an out-of-sample
+R² of **0.8061**, a figure that is largely window overlap rather than skill, as the robustness
+section below shows. The best model that includes sentiment scores **0.7403**. In permutation
+importance, five-day return volatility is worth **0.5558** and the strongest FinBERT feature is
 worth **0.0014**: a factor of 408. Across six expanding walk-forward folds, adding the FinBERT
 block changes R² by **−0.0016** on average and helps in **three of six** folds.
 
@@ -39,7 +40,7 @@ Four cleaning decisions do most of the work against look-ahead bias:
 - **Outliers flagged, never dropped.** In a volatility study, discarding the large moves removes
   the phenomenon.
 
-Features are built at day *t*, the target is realized volatility at *t+1*, and no normalization is
+Features are built at day *t*, the target is the volatility of daily returns at *t+1*, and no normalization is
 fitted across the full sample.
 
 ![Pipeline architecture](figures/01_architecture.png)
@@ -66,7 +67,7 @@ folds, not merely on average across one split.
 
 ![Persistence versus models](figures/02_persistence_vs_models.png)
 
-*Out-of-sample R² on next-day realized volatility. The trivial baseline beats every model.*
+*Out-of-sample R² on next-day volatility of daily returns. The trivial baseline beats every model.*
 
 No specification beats persistence. M3 is the best of the four at 0.7403, and adding FinBERT to M2
 raises R² by 0.0102 on this split — the only positive block delta.
@@ -135,6 +136,43 @@ News volume, not tone, is the only block with a forward-looking signal, and only
 (+0.0315 macro-AUC, three of five folds). I treat it as a descriptor of attention, not a predictor.
 Recent work locates the remaining predictability within roughly fifteen minutes of release, which
 a daily study cannot reach.
+
+## Robustness: removing the window overlap
+
+The published target carries an artefact. Next-day volatility is a five-day rolling standard
+deviation, and so is the feature it is predicted from. They share four of their five days. The
+persistence baseline's R² of 0.8061 is therefore largely window accounting: four fifths of the
+quantity being predicted is already observed when the prediction is made. It is the right number
+for the target as defined, and a poor description of forecasting skill.
+
+That matters for the conclusion rather than just for the presentation. A baseline inflated by
+overlap leaves a small residual, and a small residual is exactly where a real but modest signal
+would hide.
+
+So I rebuilt the test on two targets with no overlap: the squared return of the next day, and the
+sum of squared returns over the next five days. Both are in variance units, which allows QLIKE,
+the loss proper to variance forecasts. The baseline became a HAR in logs, positive by
+construction, because an ordinary least-squares HAR in levels returns negative variance forecasts
+and QLIKE is undefined there. The test is Diebold-Mariano with Newey-West; the decision rule is an
+equivalence test against a bound of 0.0044 QLIKE, the loss of a forecast carrying a constant 10%
+proportional error in variance. All of it was pre-registered and committed before any model ran.
+
+![Robustness forest plot](figures/06_robustness_forest.png)
+
+*90% intervals for the QLIKE gain from adding FinBERT, by universe and target, with and without
+repeated settlement prints. Shaded: the pre-registered ±0.0044 bound.*
+
+The negative result holds. In all three universes that have a FinBERT block, on both targets, and
+in both versions of the stale-print treatment, the interval excludes an improvement of the
+pre-registered size. In technology and biotechnology the test could have found such an effect —
+its minimum detectable effect is 0.08 to 0.89 times the bound — and did not.
+
+The figure also shows the study's main limitation. Precision and treatment are inverted. Where the
+test is precise, FinBERT is a single feature built from eight sampled headlines per company-day
+with no article body. Where the block is complete, in energy, the interval is an order of magnitude
+wider, a sensitivity that flags the missing-news days does not confirm, and one cell clears the
+bound by 0.00016. What is established with power is that **sampled headline tone** does not help.
+That the full block does not help is consistent with the evidence, not demonstrated by it.
 
 ## Limitations
 

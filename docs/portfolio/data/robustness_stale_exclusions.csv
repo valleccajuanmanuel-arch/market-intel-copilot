@@ -1,0 +1,13 @@
+universe,target,n_test_all,n_test_ex_stale,excluded_test_rows,excluded_pct
+biotech,T0,4506.0,4399.0,107.0,2.37
+biotech,T1,4506.0,4484.0,22.0,0.49
+biotech,T2,4488.0,4381.0,107.0,2.38
+energia,T0,1973.0,1769.0,204.0,10.34
+energia,T1,1973.0,1928.0,45.0,2.28
+energia,T2,1963.0,1740.0,223.0,11.36
+financials,T0,4506.0,4418.0,88.0,1.95
+financials,T1,4506.0,4488.0,18.0,0.4
+financials,T2,4488.0,4399.0,89.0,1.98
+tech,T0,4506.0,4486.0,20.0,0.44
+tech,T1,4506.0,4502.0,4.0,0.09
+tech,T2,4488.0,4468.0,20.0,0.45

@@ -332,6 +332,65 @@ def sectors() -> None:
     _save(pd.DataFrame(folds), "sectors_walkforward.csv")
 
 
+# --------------------------------------------------------------------------- #
+# Robustness section (Phase 1 of the robustness study)
+# --------------------------------------------------------------------------- #
+def robustness() -> None:
+    """Derive the portfolio-facing CSVs from the Phase 1 robustness output.
+
+    This step does not re-run anything: the robustness grid is expensive and lives in
+    `src/robustness/run_phase1.py`, which writes `docs/robustness/data/`. Here those results
+    are narrowed to exactly the columns the published figure and the claim checks need, so
+    that the rule "no figure reads outside docs/portfolio/data/" still holds.
+
+    Run `python -m src.robustness.run_phase1` first if the source files are missing.
+    """
+    src_dir = ROOT / "docs" / "robustness" / "data"
+    need = ("phase1_comparisons.csv", "phase1_counts.csv", "phase1_losses.csv")
+    missing = [n for n in need if not (src_dir / n).exists()]
+    if missing:
+        print(f"[robustness] SKIPPED - missing {missing}. "
+              f"Run: python -m src.robustness.run_phase1")
+        return
+
+    print("[robustness] narrowing the Phase 1 output")
+    comp = pd.read_csv(src_dir / "phase1_comparisons.csv")
+    prim = comp[(comp["comparacion"] == "primaria") & comp["target"].isin(["T1", "T2"])].copy()
+    prim = prim.rename(columns={"universe": "universe", "d_loss": "d_qlike",
+                                "ci_lo": "ci_lo", "ci_hi": "ci_hi"})
+    cols = ["universe", "target", "version", "n_obs", "n_fechas", "lags",
+            "d_qlike", "se", "p_dm", "ci_lo", "ci_hi", "mde", "mde_vs_umbral",
+            "tost_ok", "elegible_qlike"]
+    prim = prim[cols].sort_values(["target", "universe", "version"]).reset_index(drop=True)
+    _save(prim, "robustness_primary_qlike.csv")
+
+    # Eligibility counts per model, aggregated over the 24 cells. One row per model.
+    los = pd.read_csv(src_dir / "phase1_losses.csv")
+    elig = (los.groupby("model")
+            .agg(cells=("model", "size"), cells_eligible=("elegible_qlike", "sum"),
+                 nonpositive_forecasts=("n_no_pos", "sum"),
+                 nonfinite_forecasts=("n_no_fin", "sum"))
+            .reset_index().sort_values(["cells_eligible", "nonpositive_forecasts"],
+                                       ascending=[False, True]))
+    _save(elig, "robustness_eligibility.csv")
+
+    # Test-side rows removed by the stale-print exclusion, per universe and target.
+    cnt = pd.read_csv(src_dir / "phase1_counts.csv")
+    w = cnt.pivot_table(index=["universe", "target"], columns="version",
+                        values="n_test").reset_index()
+    w["excluded_test_rows"] = w["con_rancios"] - w["sin_rancios"]
+    w["excluded_pct"] = (100.0 * w["excluded_test_rows"] / w["con_rancios"]).round(2)
+    _save(w.rename(columns={"con_rancios": "n_test_all", "sin_rancios": "n_test_ex_stale"}),
+          "robustness_stale_exclusions.csv")
+
+    cl = ROOT / "docs" / "robustness" / "data" / "phase1_r2_ceiling.csv"
+    if cl.exists():
+        c = pd.read_csv(cl)[["universe", "asset", "n", "kappa", "kappa_retornos_crudos",
+                             "v", "r2_max", "r2_har_log"]]
+        _save(c.rename(columns={"kappa_retornos_crudos": "kappa_raw_returns"}),
+              "robustness_r2_ceiling.csv")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"
     if cmd in ("counts", "all"):
@@ -342,3 +401,5 @@ if __name__ == "__main__":
         energy_macro()
     if cmd in ("sectors", "all"):
         sectors()
+    if cmd in ("robustness", "all"):
+        robustness()

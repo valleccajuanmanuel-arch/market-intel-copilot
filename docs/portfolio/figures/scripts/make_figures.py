@@ -326,7 +326,110 @@ def fig05(square: bool = False) -> None:
     _save(fig, "05_sector_generalization", square)
 
 
-FIGS = {"1": fig01, "2": fig02, "3": fig03, "4": fig04, "5": fig05}
+# ------------------------------------------------------------------------------------- #
+# Figure 6 — robustness: 90% CI of the QLIKE difference against the pre-registered bound
+# ------------------------------------------------------------------------------------- #
+def fig06(square: bool = False) -> None:
+    """Forest plot of the pre-registered primary comparison.
+
+    One interval per universe, target and stale-print version. A negative value means adding
+    FinBERT loses MORE QLIKE. The shaded band is the pre-registered equivalence region of
+    +/-0.0044: an interval whose upper end falls left of the band's right edge rules out an
+    improvement of that size, which is the registered definition of a confirmed negative.
+
+    The x axis is linear and energy dominates it. That is deliberate: the width of each
+    interval is the honest message, and energy's being an order of magnitude wider than
+    tech's is the study's main limitation, not a plotting nuisance. An inset zooms on the
+    narrow intervals so they stay readable.
+    """
+    d = pd.read_csv(DATA / "robustness_primary_qlike.csv")
+    BOUND = 0.0044010889  # 1/1.1 + ln(1.1) - 1, the pre-registered bound
+    label = {"tech": "technology", "biotech": "biotechnology", "energia": "energy"}
+
+    # Two panels instead of one axis with an inset: the intervals differ by an order of
+    # magnitude in width, so a single linear scale either hides the narrow ones or needs an
+    # overlay that lands on top of the data. Splitting them also makes the point of the
+    # figure legible - the universe with the complete FinBERT block is the imprecise one.
+    panels = [("technology and biotechnology", [("tech", "T1"), ("biotech", "T1"),
+                                                ("tech", "T2"), ("biotech", "T2")]),
+              ("energy", [("energia", "T1"), ("energia", "T2")])]
+
+    if square:
+        fig, axes = plt.subplots(2, 1, figsize=(8.6, 6.2),
+                                 gridspec_kw={"height_ratios": [2.0, 1.25]})
+    else:
+        fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.0),
+                                 gridspec_kw={"width_ratios": [1.0, 1.0]})
+
+    handles = None
+    n_max = max(len(k) for _, k in panels)
+    for ax, (ptitle, keys) in zip(axes, panels):
+        ticks, tick_y, drawn = [], [], []
+        # Same vertical pitch in both panels, rows centred: otherwise the two-row panel
+        # spreads its rows twice as far apart as the four-row one and the eye reads that
+        # as a difference in the data.
+        y = -(n_max - len(keys)) / 2.0
+        for uni, tgt in keys:
+            g = d[(d["target"] == tgt) & (d["universe"] == uni)]
+            if g.empty:
+                continue
+            ticks.append(f"{label[uni]}  {tgt}")
+            tick_y.append(y)
+            for off, ver in ((+0.17, "con_rancios"), (-0.17, "sin_rancios")):
+                r = g[g["version"] == ver]
+                if len(r):
+                    drawn.append((y + off, float(r["d_qlike"].iloc[0]),
+                                  float(r["ci_lo"].iloc[0]), float(r["ci_hi"].iloc[0]), ver))
+            y -= 1.0
+
+        ax.axvspan(-BOUND, BOUND, color=GREY_SOFT, alpha=0.5, lw=0, zorder=0)
+        ax.axvline(0, color=INK, linewidth=1.0, zorder=1)
+        for s in (-BOUND, BOUND):
+            ax.axvline(s, color=GREY, linestyle=(0, (4, 3)), linewidth=1.1, zorder=1)
+
+        hs = {}
+        for yy, m, lo, hi, ver in drawn:
+            full = ver == "con_rancios"
+            ax.plot([lo, hi], [yy, yy], color=ACCENT, linewidth=1.8,
+                    solid_capstyle="butt", zorder=3)
+            for e in (lo, hi):
+                ax.plot([e, e], [yy - 0.11, yy + 0.11], color=ACCENT,
+                        linewidth=1.3, zorder=3)
+            hs[ver], = ax.plot(m, yy, "o" if full else "s", ms=_fs(square, 5.4),
+                               color=ACCENT if full else "white", markeredgecolor=ACCENT,
+                               markeredgewidth=1.4, zorder=4,
+                               label="all rows" if full else "stale prints excluded")
+        handles = handles or hs
+
+        ax.set_yticks(tick_y)
+        ax.set_yticklabels(ticks, fontsize=_fs(square, 9.0))
+        ax.set_ylim(-(n_max - 1) - 0.62, 0.62)
+        ax.set_title(ptitle, fontsize=_fs(square, 9.6), color="#5A6672", pad=7)
+        ax.xaxis.grid(True, color=GREY_SOFT, linewidth=0.6)
+        ax.set_axisbelow(True)
+        ax.tick_params(axis="x", labelsize=_fs(square, 8.4))
+
+    axes[0].set_xlim(-0.0056, 0.0056)
+
+    # The legend goes INSIDE the second axes, in the empty band above its two centred rows.
+    # A figure-level legend would be dropped by the square path, which recomputes the layout
+    # after resizing and only accounts for artists owned by the axes.
+    axes[1].legend(handles=list(handles.values()), loc="upper left", frameon=False,
+                   fontsize=_fs(square, 8.2), handletextpad=0.5, borderaxespad=0.4)
+
+    fig.supxlabel(
+        "$\\Delta$ QLIKE  (log-HAR  $-$  log-HAR + FinBERT)\n"
+        "Negative: adding FinBERT loses more.  Shaded: pre-registered $\\pm$0.0044"
+        if square else
+        "$\\Delta$ QLIKE   (log-HAR  $-$  log-HAR + FinBERT).   "
+        "Negative means adding FinBERT loses more.   "
+        "Shaded: pre-registered $\\pm$0.0044",
+        fontsize=_fs(square, 9.4))
+    fig.tight_layout()
+    _save(fig, "06_robustness_forest", square)
+
+
+FIGS = {"1": fig01, "2": fig02, "3": fig03, "4": fig04, "5": fig05, "6": fig06}
 
 if __name__ == "__main__":
     which = sys.argv[1:] or list(FIGS)

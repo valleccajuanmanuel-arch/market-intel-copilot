@@ -8,14 +8,17 @@ the experiment, and the writeup.
 
 The result is negative on purpose. What the project demonstrates is the design: point-in-time
 discipline, an ablation that isolates each feature block, temporal validation, and a deliberate
-attempt to falsify my own conclusion across four asset universes.
+attempt to falsify my own conclusion across four asset universes — including a
+[pre-registered robustness study](#robustness-removing-the-window-overlap) that rebuilt the test
+on targets the original design had contaminated.
 
 | Measure | Value |
 |---|---|
-| Persistence baseline, out-of-sample R² | **0.8061** |
-| Best model including FinBERT | 0.7403 |
-| Permutation importance: realized volatility vs. strongest FinBERT feature | 0.5558 vs. 0.0014 (**408x**) |
+| Overlap-free targets, pre-registered equivalence test on QLIKE | **negative confirmed in 3 of 3 universes, on both targets, in both stale-print versions** |
 | Walk-forward ΔR² from the FinBERT block | **−0.0016**, positive in 3 of 6 folds |
+| Permutation importance: five-day return volatility vs. strongest FinBERT feature | 0.5558 vs. 0.0014 (**408x**) |
+| Persistence baseline R² on the original target | 0.8061 — but see below: four fifths of that target is already observed when the forecast is made |
+| Best model including FinBERT | 0.7403 |
 | Universes tested | energy, technology, biotechnology, financials |
 
 📄 **Full writeup:** [docs/portfolio/article.md](docs/portfolio/article.md)
@@ -26,8 +29,10 @@ attempt to falsify my own conclusion across four asset universes.
 
 ![Persistence versus models](docs/portfolio/figures/02_persistence_vs_models.png)
 
-Out-of-sample R² on next-day realized volatility. A persistence baseline — tomorrow's volatility
-equals today's — beats every model, including the one with sentiment.
+Out-of-sample R² on next-day volatility of daily returns. A persistence baseline — tomorrow's volatility
+equals today's — beats every model, including the one with sentiment. The level of that baseline is
+inflated by window overlap; the comparison between the bars is not, and the robustness study below
+redoes it on targets without the overlap.
 
 ![Walk-forward by fold](docs/portfolio/figures/04_walkforward_by_fold.png)
 
@@ -108,6 +113,53 @@ EODHD_API_TOKEN=...
 
 The EODHD news endpoints require a paid plan. The financials basket in the generalization test was
 never downloaded for that reason, which the writeup states explicitly rather than working around.
+
+---
+
+## Robustness: removing the window overlap
+
+The original target has an artefact. Next-day volatility is a five-day rolling standard deviation,
+and so is the feature it is predicted from: they share four of their five days. The persistence
+R² of **0.8061 is therefore largely window accounting**, not forecasting skill — four fifths of the
+quantity being predicted is already observed when the prediction is made. The number is correct
+for the target as defined, and a poor description of what the baseline can do.
+
+That matters for the conclusion, not just for the wording: a baseline inflated by overlap leaves a
+small residual, and a small residual is where a real but modest signal would hide.
+
+So the test was rebuilt on two targets with **no overlap** — next-day squared return, and the sum
+of squared returns over the next five days — in variance units, scored with **QLIKE**, against a
+**log-HAR** baseline that is positive by construction. Decision rule: an equivalence test against a
+bound of **0.0044** QLIKE, the loss of a forecast carrying a constant 10% proportional error in
+variance. Everything was pre-registered and committed before a single model ran.
+
+![Robustness forest plot](docs/portfolio/figures/06_robustness_forest.png)
+
+90% intervals for the QLIKE gain from adding FinBERT, by universe and target, with and without
+repeated settlement prints. Shaded: the pre-registered ±0.0044 bound.
+
+**The negative result holds** in all three universes with a FinBERT block, on both targets, in both
+stale-print versions. In technology and biotechnology the test had the power to find an effect of
+the pre-registered size — minimum detectable effect 0.08 to 0.89 times the bound — and did not.
+
+**The main limitation is visible in the figure: precision and treatment are inverted.** Where the
+test is precise, FinBERT is one feature built from eight sampled headlines per company-day with no
+article body. Where the block is complete, in energy, the interval is an order of magnitude wider,
+a sensitivity for missing-news days does not confirm, and one cell clears the bound by 0.00016. So
+what is established with power is that *sampled headline tone* does not help; that the full block
+does not help is consistent with the evidence rather than demonstrated by it.
+
+| | |
+|---|---|
+| Pre-registration | [docs/robustness/PREREGISTRO.md](docs/robustness/PREREGISTRO.md) (with Amendment 1 and its disclosure) |
+| Phase 1 results | [docs/robustness/RESULTADOS_FASE1.md](docs/robustness/RESULTADOS_FASE1.md) |
+| Phase 2, Model Confidence Set | [docs/robustness/RESULTADOS_FASE2_MCS.md](docs/robustness/RESULTADOS_FASE2_MCS.md) |
+| Code | `src/robustness/` — `python -m src.robustness.run_phase1`, `.mcs`, `.ceiling` |
+
+Two by-products worth stating because they do not flatter the original work. A GARCH(1,1) is in the
+90% model confidence set in 21 of 24 cells and has the lowest QLIKE in most of them, beating the
+whole HAR family and the published model. And the published model, retrained on variance targets,
+produces 948 non-positive variance forecasts, which disqualifies it from any QLIKE-based decision.
 
 ---
 
