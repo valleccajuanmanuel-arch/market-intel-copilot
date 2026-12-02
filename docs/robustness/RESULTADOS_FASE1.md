@@ -17,6 +17,17 @@ El resultado negativo publicado **sobrevive** cuando se separa el solapamiento d
 horizonte de pronóstico. Las dos versiones de prints rancios coinciden, como exige §8, y el
 TOST se cumple en **3 de 3** universos de decisión, por encima del mínimo de 2 de 3 (§7).
 
+> **Limitación principal, que acota el alcance del veredicto (detalle en §9).** La potencia y la
+> completitud del tratamiento están **invertidas**. Donde el diseño tiene potencia —tech y
+> biotech, MDE de 0,08× a 0,89× el umbral— FinBERT es **una sola feature construida sobre 8
+> títulos por ticker-día muestreados al azar, sin cuerpo de artículo**. Donde el bloque es
+> completo —energía, 5 features sobre cuerpos enteros— el MDE es 2,5× a 4,0× el umbral, la
+> sensibilidad con indicador de faltante no confirma, y T2 `sin_rancios` pasa el TOST por
+> **0,00016** (IC 90% hasta +0,004242 contra un umbral de 0,0044011: un margen del 3,6%).
+> Lo que está bien establecido es que **el sentimiento de titulares muestreados** no mejora el
+> pronóstico. Que el bloque FinBERT completo tampoco lo haga es **consistente con los datos pero
+> no está demostrado con potencia**.
+
 ## 1. Comparación primaria: `har_log_fb` vs `har_log`, QLIKE
 
 Signo positivo = FinBERT **mejora**. Umbral pre-registrado: **0,0044011**.
@@ -172,9 +183,13 @@ Dos observaciones que conviene no dejar implícitas:
 Estructura de libro de texto y estable en los cuatro universos: **el componente mensual domina**
 (0,37–0,59), el semanal va en el medio (0,11–0,37) y el **diario es prácticamente cero**
 (−0,009 a 0,053), con suma de pendientes entre 0,647 y 0,852 — persistente pero con reversión a
-la media. Que el componente de un día no aporte nada condicional a las medias de 5 y 22 días es el
-mismo mensaje por otro camino: la información que mueve el pronóstico es la volatilidad
-acumulada, no la novedad del día.
+la media.
+
+**El coeficiente diario cercano a cero no se interpreta.** `log r²` de un solo día es un regresor
+muy ruidoso, y el error de medición atenúa su coeficiente hacia cero por construcción. Un
+coeficiente chico ahí no dice que la información del día no importe; dice que esa variable la
+mide mal. Lo único que se usa de esta tabla es la **estabilidad** de la estructura entre los
+cuatro universos, que es lo que hace del log-HAR un baseline creíble.
 
 ### En niveles — la especificación descalificada
 
@@ -296,8 +311,14 @@ Clark-West rechaza al 5% en **6 de las 18 celdas**. Puestas en escala:
 | biotech | T1 | sin_rancios | 5,698e−06 | 5,699e−06 | **−0,016%** | 0,540 | **0,018** |
 | biotech | T2 | con_rancios | 3,533e−05 | 3,527e−05 | +0,149% | 0,231 | **0,023** |
 
-Esto hay que reportarlo, no enterrarlo. Tres lecturas, en orden de importancia:
+Esto hay que reportarlo, no enterrarlo. Cuatro lecturas, en orden de importancia:
 
+0. **Las 18 celdas no son 18 pruebas independientes.** `con_rancios` y `sin_rancios` son casi
+   duplicados: comparten entre el 88% y el 99,9% de las filas de test (§5), así que las dos
+   versiones de una misma celda son prácticamente la misma prueba. Las 6 celdas que rechazan son
+   **3 pares de (universo, target)** —biotech T1, biotech T2, tech T2— sobre **9 combinaciones
+   efectivamente independientes**, no 6 de 18. Esa es la cuenta correcta, y también desarma el
+   consuelo fácil de "sólo un tercio": es un tercio de las celdas independientes.
 1. **En biotech T1, Clark-West rechaza mientras el MSE fuera de muestra es peor** (−0,013% y
    −0,016%). Eso no es una contradicción: Clark-West contrasta la hipótesis de que los
    coeficientes extra son **cero en población** y para eso devuelve el castigo por ruido de
@@ -308,6 +329,11 @@ Esto hay que reportarlo, no enterrarlo. Tres lecturas, en orden de importancia:
    se acerca a eso por dos órdenes de magnitud.
 3. **El par en niveles no es elegible** en 10 de las 18 celdas (§11.4), y el MSE no castiga los
    pronósticos no positivos que lo descalifican: les asigna un error finito y chico.
+
+**Lectura conjunta:** hay un **posible efecto en la población** —los coeficientes del bloque
+FinBERT probablemente no son exactamente cero— que es **económicamente despreciable** y que **no
+sobrevive fuera de muestra**. Las tres cosas son compatibles, y las tres hay que decirlas juntas:
+quedarse sólo con la primera exagera el hallazgo y quedarse sólo con la tercera lo oculta.
 
 Sobre el par primario en logs, el MSE cuenta la misma historia que QLIKE: mejoras de 0,02% a
 0,21% en T1 y T2. La excepción es **energía T0**, donde `har_log_fb` baja el MSE un 1,9%
@@ -342,39 +368,133 @@ los faltantes en tech y biotech, y en energía queda sin determinar por esa vía
 
 ## 8. Por qué un R² bajo en T1 es esperable aunque el modelo sea bueno
 
-Con `r(t+1) = σ(t+1)·z(t+1)`, el target de T1 es `s = σ²(t+1)·z²(t+1)`. El mejor pronóstico
-posible es `h = σ²(t+1)`, y aun así queda el error `h·(z²−1)`, irreducible: nadie pronostica
-`z²`. Con `v = Var(h)/E[h]²` y `κ` la kurtosis de `z`:
+Con `r(t+1) = σ(t+1)·z(t+1)` y `z` la innovación estandarizada (`E[z²]=1`, `E[z⁴]=κ`), el target
+de T1 es `s = h·z²` con `h = σ²(t+1)`. El mejor pronóstico posible es `h`, y aun así queda el
+error `h·(z²−1)`, irreducible: nadie pronostica `z²`. Con `v = Var(h)/E[h]²`:
 
 ```
-R²_max = 1 − (κ−1)(1+v) / (κ·v + κ − 1)
+Var(s)       = E[h]² · (κv + κ − 1)
+E[(s − h)²]  = E[h]² · (1 + v) · (κ − 1)
+
+R²_max       = v / (κv + κ − 1)
 ```
 
-Cuando `v → ∞`, `R²_max → 1/κ`. Con innovaciones gaussianas (`κ=3`) el techo es 33%; con la
-kurtosis que tienen de hecho los retornos diarios (`κ ≈ 5–8`) baja a **12–20%**. Para `κ=6` y
-`v=1`, el techo es ~14%. Un R² de 0,10 en T1 puede ser el 70% del máximo alcanzable.
+Cuando `v → ∞`, `R²_max → 1/κ`: hay un techo que no depende de cuán predecible sea la
+volatilidad, sólo de la curtosis de las innovaciones. Para `κ=3, v=1` el techo es 20%; para
+`κ=6, v=1` es **1/11 ≈ 9,1%**.
 
-Eso también ubica los otros dos targets sin invocar nada ad hoc:
+`κ` tiene que ser la curtosis de las innovaciones **estandarizadas**, no la de los retornos
+crudos: la del retorno crudo mezcla la variación de `σ²` con la de `z`, sale mucho más alta y
+subestimaría el techo. Se calcula en [`ceiling.py`](../../src/robustness/ceiling.py) como
+`κ = mean(z⁴)/mean(z²)²` con `z_t = (r_t − μ)/√h_t` y `h_t` la varianza condicional filtrada de
+un GARCH(1,1) **cuyos parámetros se estiman con datos anteriores a 2023-07-01**; `κ` y `v` se
+miden sobre el período de evaluación. Reproducir: `python -m src.robustness.ceiling`.
+
+| Universo | Activo | n | κ estand. | κ crudos | v | **R²_max** | 1/κ | R² de `har_log` |
+|---|---|---|---|---|---|---|---|---|
+| energía | WTI | 637 | 4,28 | 9,74 | 1,331 | **14,8%** | 23,4% | 4,8% |
+| energía | BRENT | 694 | 4,81 | 9,25 | 1,149 | **12,3%** | 20,8% | 3,8% |
+| energía | HENRY_HUB | 642 | 125,22 | 61,53 | 11,207 | **0,7%** | 0,8% | 1,5% |
+| tech | AAPL | 752 | 7,26 | 13,21 | 0,997 | **7,4%** | 13,8% | 3,7% |
+| tech | MSFT | 752 | 7,86 | 9,12 | 0,409 | **4,1%** | 12,7% | −3,2% |
+| tech | TSLA | 752 | 6,97 | 6,91 | 0,257 | **3,3%** | 14,4% | 0,2% |
+| tech | NVDA | 752 | 6,99 | 7,77 | 0,230 | **3,0%** | 14,3% | 0,9% |
+| tech | META | 752 | 15,40 | 13,04 | 0,650 | **2,7%** | 6,5% | −2,8% |
+| tech | AMD | 752 | 9,88 | 8,41 | 0,298 | **2,5%** | 10,1% | −0,1% |
+| financials | C | 752 | 8,33 | 8,85 | 0,900 | **6,1%** | 12,0% | 2,0% |
+| financials | GS | 752 | 7,38 | 9,79 | 0,523 | **5,1%** | 13,6% | 2,7% |
+| financials | BAC | 752 | 9,94 | 9,77 | 0,643 | **4,2%** | 10,1% | 1,9% |
+| financials | MS | 752 | 8,62 | 9,12 | 0,472 | **4,0%** | 11,6% | 2,6% |
+| financials | JPM | 752 | 12,55 | 11,04 | 0,523 | **2,9%** | 8,0% | 0,9% |
+| financials | WFC | 752 | 11,25 | 9,01 | 0,294 | **2,2%** | 8,9% | −0,7% |
+| biotech | BNTX | 752 | 11,02 | 11,36 | 0,620 | **3,7%** | 9,1% | −1,7% |
+| biotech | PFE | 752 | 5,32 | 5,09 | 0,197 | **3,7%** | 18,8% | −10,0% |
+| biotech | REGN | 752 | 21,45 | 23,77 | 0,832 | **2,2%** | 4,7% | −1,5% |
+| biotech | MRNA | 752 | 8,50 | 6,27 | 0,146 | **1,7%** | 11,8% | −3,5% |
+| biotech | VRTX | 752 | 36,32 | 39,38 | 1,183 | **1,5%** | 2,8% | −3,0% |
+| biotech | GILD | 752 | 10,42 | 7,96 | 0,165 | **1,5%** | 9,6% | −8,5% |
+
+Medianas del techo por universo: **energía 12,3%, financials 4,1%, tech 3,2%, biotech 1,9%**.
+
+Cuatro lecturas, incluidas las que no favorecen el cálculo:
+
+1. **El techo es bajo: 1,5% a 14,8%.** Un R² de 0,05 en T1 no es un modelo malo; puede ser un
+   tercio del máximo alcanzable.
+2. **La corrección de κ sólo opera donde el GARCH ajusta bien.** En WTI y Brent κ baja de ~9,5 a
+   ~4,5, como corresponde. Pero en **AMD, META, REGN y VRTX la κ estandarizada es mayor que la
+   cruda**: el GARCH(1,1) no absorbe los saltos (en biotech, resultados de ensayos clínicos), así
+   que estandarizar empeora las colas en lugar de limpiarlas. Para esos activos el techo que se
+   reporta es un límite de esta familia de modelos, no un límite del problema.
+3. **κ no es estimable con 752 observaciones cuando las colas son gruesas.** VRTX con κ = 36,3 y
+   REGN con 21,4 están determinados por uno o dos días. El error de muestreo del cuarto momento
+   es enorme y se traslada al techo.
+4. **Henry Hub viola el supuesto.** El R² empírico del `har_log` (1,5%) **supera** el techo
+   estimado (0,7%), lo que es imposible si `z` fuera independiente de `h`. Ahí la descomposición
+   no aplica y el techo no es confiable.
+
+El R² empírico por activo es **negativo** en la mayoría de tech y biotech (mediana −3,3% en
+biotech). Dos causas, ninguna de las cuales rescata al modelo: se ajusta agrupado por universo y
+el R² se mide por activo, y el MSE sobre `r²` lo dominan dos o tres días extremos. La conclusión
+que se sostiene es más modesta que "el modelo alcanza X% del techo": en T1 **el R² no es una
+lente útil**, ni para evaluar el modelo ni para comparar universos, y por eso la decisión de §7
+descansa en QLIKE con un umbral absoluto.
+
+Eso ubica los otros dos targets:
 
 - **T0 (R² = 0,8061 en lo publicado)** no mide capacidad de pronóstico: `vol_{t+1}` comparte 4
   de sus 5 días con `vol_t`, así que el 80% del target ya está observado al cierre de `t`.
-- **T2** promedia cinco `z²` y divide el ruido irreducible por ~5, así que su techo es mucho más
-  alto. Es el target donde una señal genuina tendría más margen para aparecer, y es justamente
-  donde el MDE del diseño es peor (0,0175 contra 0,0118 en energía T1). El target más informativo
-  es el que tiene menos observaciones efectivas.
+- **T2** promedia cinco `z²`, lo que reduce el ruido irreducible, así que su techo es más alto.
+  Es el target donde una señal genuina tendría más margen para aparecer, y es justamente donde el
+  MDE del diseño es peor (0,0175 contra 0,0118 en energía T1). El target más informativo es el
+  que tiene menos observaciones efectivas.
 
-Por eso el veredicto se decide con QLIKE y el umbral absoluto, no con R²: el R² de T1 mezcla la
-señal con un techo que depende de la kurtosis de cada activo y no es comparable entre universos.
+## 9. Limitación principal: la potencia y el tratamiento están invertidos
 
-## 9. Lo que esta fase **no** establece
+Esta es la objeción más fuerte que se le puede hacer a la Fase 1, y conviene ponerla primero.
 
-- **No** dice que las noticias sean irrelevantes para los mercados. Dice que el bloque FinBERT
-  no mejora el pronóstico de la **volatilidad de retornos diarios** a 1 y 5 días por encima de
-  un HAR en logs, con esta construcción de features y este umbral.
+| | energía | tech | biotech |
+|---|---|---|---|
+| **Features de texto** | **5**: `title_mean`, `body_mean`, `body_std`, `pos−neg ratio`, `abs_body` | **1**: `title_mean` | **1**: `title_mean` |
+| **Fuente** | **cuerpo completo** del artículo | sólo **título** (`MAX_LEN=64`) | sólo **título** (`MAX_LEN=64`) |
+| **Muestreo** | sin cap | **8 títulos por ticker-día**, al azar | **8 títulos por ticker-día**, al azar |
+| Activos | 3 | 6 | 6 |
+| n test (T1) | 1.973 | 4.506 | 4.506 |
+| **MDE / umbral (T1)** | 2,67× | **0,28×** | **0,89×** |
+| **MDE / umbral (T2)** | 3,98× | **0,34×** | **0,08×** |
+| Sensibilidad MI (§7) | **no confirma** | confirma | confirma |
+
+El muestreo de títulos está en [`score_titles.py`](../../src/sectors/score_titles.py): `PER_DAY
+= 8`, `df.sample(frac=1.0).groupby(["asset","date"]).head(per_day)`. Fue una decisión de costo de
+cómputo razonable en su momento —los mega-caps tienen cientos de miles de notas— pero para esta
+pregunta tiene una consecuencia incómoda: **el universo donde el test tiene potencia es el que
+recibe la versión más débil posible del tratamiento.**
+
+Por lo tanto el veredicto se enuncia en dos niveles, y sólo el primero está bien establecido:
+
+1. **Establecido con potencia adecuada.** El **sentimiento de titulares muestreados**, resumido
+   en una media diaria, no mejora el pronóstico de la volatilidad de retornos diarios a 1 ni a 5
+   días por encima de un log-HAR, en tech y biotech. El diseño podía detectar un efecto del
+   tamaño pre-registrado (MDE de 0,08× a 0,89× el umbral) y no lo encontró.
+2. **Consistente con los datos, pero no demostrado.** Que el **bloque FinBERT completo** —cuerpo
+   del artículo, dispersión, ratio de polaridad— tampoco aporte. En energía, el único universo
+   donde ese bloque existe, el efecto estimado es claramente negativo (−0,0118 en T1) pero el
+   MDE es 2,5× a 4,0× el umbral, el TOST de T2 `sin_rancios` pasa por un margen del 3,6%, y la
+   sensibilidad con indicador de faltante **no confirma**. Tres activos y 1.973 filas de test no
+   alcanzan para cerrar esa pregunta.
+
+Cómo se cerraría: scorear los cuerpos completos sin cap en tech y biotech, donde ya hay 4.506
+filas de test por target, y volver a correr la grilla sin tocar nada más. Es la única vía que
+alinea potencia con tratamiento, y no requiere datos nuevos de precios ni cambiar el baseline.
+
+## 10. Lo que esta fase **no** establece
+
+- **No** dice que las noticias sean irrelevantes para los mercados. Dice que esta señal, así
+  construida, no mejora este pronóstico por encima de este baseline y de este umbral.
 - **No** cubre financials, que no tiene bloque FinBERT (EODHD devuelve 401; suscripción dada de
-  baja). Queda en la tabla sólo para los modelos sin texto.
-- **No** tiene potencia uniforme. En energía el MDE es 2,5–4,0× el umbral: si FinBERT mejorara
-  la QLIKE en 0,002 (la mitad del umbral) este diseño no lo distinguiría de cero en ese universo.
-  Lo que sostiene el veredicto con potencia adecuada es tech y biotech.
+  baja). Queda en la tabla sólo para los modelos sin texto, y por eso los universos de decisión
+  son 3 y no 4.
+- **No** tiene potencia uniforme, como detalla §9.
 - **No** descarta otras construcciones de features de texto, otros horizontes, otros modelos de
-  lenguaje, ni datos intradiarios. Descarta **esta** señal contra **este** baseline.
+  lenguaje, ni datos intradiarios.
+- **No** usa el R² para decidir, y §8 explica por qué: en T1 el techo alcanzable es de 1,5% a
+  14,8% según el activo y depende de su curtosis, así que el R² no es comparable entre universos.
