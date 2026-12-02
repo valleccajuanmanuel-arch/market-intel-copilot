@@ -482,9 +482,31 @@ Por lo tanto el veredicto se enuncia en dos niveles, y sólo el primero está bi
    sensibilidad con indicador de faltante **no confirma**. Tres activos y 1.973 filas de test no
    alcanzan para cerrar esa pregunta.
 
-Cómo se cerraría: scorear los cuerpos completos sin cap en tech y biotech, donde ya hay 4.506
-filas de test por target, y volver a correr la grilla sin tocar nada más. Es la única vía que
-alinea potencia con tratamiento, y no requiere datos nuevos de precios ni cambiar el baseline.
+### Cómo se cerraría, y qué parte no se puede cerrar
+
+Hay que separar los dos defectos del tratamiento, porque **sólo uno es reparable con los datos
+que existen**.
+
+**El muestreo sí se puede quitar.** Los payloads crudos tienen todos los títulos: 366.736 notas
+en tech y 44.679 en biotech, sobre 6 tickers cada uno. Scorear todos en vez de 8 por ticker-día
+elimina el ruido de muestreo y no cuesta nada más que CPU. Eso haría la media diaria de
+sentimiento un estimador mucho más preciso del mismo constructo.
+
+**La falta de cuerpo de artículo no se puede reparar.** Los payloads crudos de tech y biotech
+contienen exactamente tres campos —`date`, `link`, `title`— y **cero cuerpos**, en el 100% de las
+410.000 notas. No se descargaron nunca. Reconstruirlos exige volver a pedirlos a EODHD, que hoy
+devuelve 401 porque la suscripción está dada de baja. Sin eso, `body_mean`, `body_std`,
+`pos−neg ratio` y `abs_body` no existen fuera de energía y **no hay forma de llevar el bloque
+completo al universo donde el test tiene potencia**.
+
+Dicho de otro modo: con los datos en disco, el nivel 2 del veredicto **no se puede cerrar**.
+Se puede estrechar —quitando el cap de muestreo— pero la pregunta de si el cuerpo del artículo
+aporta algo queda abierta y así hay que declararla, en vez de prometer un experimento que no se
+puede correr.
+
+> Corrección registrada: una versión anterior de esta sección afirmaba que cerrar el nivel 2
+> "no requiere datos nuevos". Era falso, y se comprobó inspeccionando los payloads crudos
+> después de escribirlo.
 
 ## 10. Lo que esta fase **no** establece
 
