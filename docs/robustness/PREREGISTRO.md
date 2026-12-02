@@ -1,5 +1,11 @@
 # Pre-registro — Fase 1 de robustez
 
+> **ENMIENDA 1 (seccion 11), registrada antes de correr la grilla completa.** Las secciones 1
+> a 10 quedan tal como se escribieron y no se editan: un pre-registro se enmienda por
+> agregado, nunca por reescritura. La Enmienda 1 precisa la seccion 3, agrega una regla
+> general de elegibilidad para QLIKE y una sensibilidad no primaria, con divulgacion completa
+> de lo que ya se habia visto cuando se propuso.
+
 > Registro de las decisiones de diseño **fijadas antes de correr un solo modelo**. El commit
 > que incorpora este archivo precede a cualquier commit con resultados; esa es la prueba de
 > que el criterio no se eligió después de ver los números.
@@ -130,3 +136,110 @@ T1, **5 días** en T2, por activo, en el borde de cada fold.
 Tabla por target × universo × modelo con MSE y QLIKE, los coeficientes del HAR, el número de
 observaciones de test que quedan **después de la purga y las exclusiones**, y el efecto mínimo
 detectable.
+
+---
+
+## 11. Enmienda 1 — especificación del primario y elegibilidad para QLIKE
+
+> Fecha: 2026-12-01 · Rama: `robustness` · Registrada **antes** de correr la grilla completa.
+> Código base de la enmienda: `89c354e`.
+
+### 11.1 Qué se precisa
+
+La sección 3 fija la comparación primaria como «`har_fb` contra `har`, en QLIKE», pero **no
+dice si el HAR va en niveles o en logs**. La sección 2 lista los dos (`har` en niveles,
+`har_log` en logs con corrección de Duan), así que la especificación primaria quedó ambigua.
+
+**Se resuelve a favor de los logs.** La comparación primaria es:
+
+```
+har_log_fb   contra   har_log      en QLIKE, sobre T1 y T2
+```
+
+donde `har_log_fb` es `har_log` más el bloque FinBERT. En los modelos en logs los componentes
+HAR entran en logaritmos y el bloque FinBERT en niveles, porque los puntajes de sentimiento no
+son varianzas y pueden ser negativos. La retransformación lleva la corrección de smearing de
+Duan de la sección 2.
+
+### 11.2 Por qué, y por qué esto no es elegir especificación a conveniencia
+
+QLIKE = `ln(h) + s/h` **no está definida si `h ≤ 0`**. Un OLS en niveles no restringe el signo
+del pronóstico, así que produce varianzas pronosticadas no positivas que hay que parchar con un
+piso arbitrario; un OLS sobre el log del target, retransformado con `exp()`, es positivo por
+construcción y no necesita ninguno.
+
+Esto es un argumento **a priori**, verificable sin mirar un solo resultado: se desprende de la
+definición de la pérdida y de la del estimador. Que no se haya visto al redactar la sección 3
+es un error de diseño, no un hallazgo empírico.
+
+### 11.3 Divulgación completa
+
+**Cuando se propuso esta enmienda, ya se habían visto resultados.** Concretamente:
+
+- Se corrió un *smoke test* sobre **un solo universo (energía)**, en **T1 y T2**, en la
+  **versión `con_rancios` únicamente**.
+- En **niveles**: el efecto estimado se movía entre −2,80 y −0,80 según el piso elegido
+  (1e−3, 1e−2 y 5e−2 × la media del target en el train), con sólo 5 a 11 pronósticos pisados
+  sobre 1.973, y el efecto mínimo detectable quedaba entre 1,48 y 2,54 — es decir, **340 a 580
+  veces el umbral de 0,0044**. Con esa especificación la regla de la sección 7 no puede dar
+  otra cosa que «inconcluso», cualquiera sea el dato.
+- En **logs**: T1 energía dio Δ QLIKE = −0,0118 (EE 0,0047; IC 90% [−0,0196, −0,0041]) y T2
+  energía Δ QLIKE = −0,0104 (EE 0,0071; IC 90% [−0,0220, +0,0012]); MDE 0,0118 y 0,0175, o sea
+  2,7 y 4,0 veces el umbral. Signo negativo = `har_log_fb` **pierde más** que `har_log`.
+
+**No se corrieron todavía:** tech, biotech, financials, T0, ni la versión `sin_rancios` de
+ningún universo o target. La decisión de la sección 7 exige coincidencia entre las dos
+versiones de rancios y ≥ 2 de 3 universos, y nada de eso está observado al momento de firmar
+esta enmienda.
+
+Queda registrado que la enmienda se propuso **después** de ver los dos resultados de energía y
+que por eso la propuesta no es neutral. El fundamento de 11.2 es anterior a los datos y el
+lector puede evaluarlo por separado del momento en que se aplicó.
+
+### 11.4 Regla general de elegibilidad para QLIKE
+
+**Un modelo que produce al menos un pronóstico de varianza menor o igual a cero no es elegible
+para una decisión basada en QLIKE.** La regla:
+
+- es general, no específica de este caso, y se aplica **a todos los modelos por igual**;
+- se evalúa sobre el pronóstico **crudo**, antes de aplicar cualquier piso;
+- se reporta siempre: para cada universo × target × versión × modelo se informa cuántos
+  pronósticos no positivos y cuántos no finitos hubo;
+- **descalifica, no promueve.** Que un par de modelos no tenga pronósticos no positivos en
+  alguna celda no lo convierte en primario; el primario es el de 11.1. Para que una comparación
+  pueda decidir, **ambos** modelos del par tienen que ser elegibles en **todas** las celdas que
+  entran en la decisión.
+
+Un pronóstico no positivo no es un problema numérico menor: el piso que lo reemplaza es un
+parámetro libre que no está en el modelo, y la sensibilidad medida en 11.3 muestra que mueve el
+efecto estimado por un factor de 3,5 con 5 filas afectadas sobre 1.973.
+
+### 11.5 Niveles: qué se reporta, y como qué
+
+Los modelos en niveles **no se descartan**. Se reportan como **descriptivos**, con:
+
+- **MSE**, que sí está definida para `h ≤ 0`, y **Clark-West** sobre MSE para el par anidado;
+- la **sensibilidad de QLIKE al piso**, sobre la grilla de fracciones 1e−3, 1e−2 y 5e−2 × la
+  media del target en el train, con el conteo de pronósticos pisados en cada caso.
+
+Ninguno de esos números entra en la regla de decisión de la sección 7.
+
+### 11.6 Sensibilidad agregada, no primaria: indicador de dato faltante
+
+Las features de texto tienen entre **8,6% y 29,3%** de faltantes (días sin noticias) y se
+imputan con la media del train de cada fold, para que `har` y `har_fb` se evalúen sobre las
+mismas filas y el test pareado siga siendo válido. Pero imputar con la media mete un efecto
+propio: el modelo puede estar aprendiendo *dónde falta el dato* en vez de *qué dice el texto*.
+
+Se agrega `har_log_fb_mi`: igual que `har_log_fb` pero con, **además** de la imputación por la
+media del train, un indicador binario de faltante por cada feature de texto que tenga faltantes
+y variación en el train. La comparación `har_log_fb_mi` contra `har_log` se reporta como
+**sensibilidad, no primaria**, y sirve para separar el efecto del texto del efecto de imputar.
+Su equivalente en niveles, `har_fb_mi`, se reporta junto con los demás descriptivos de 11.5.
+
+### 11.7 Lo que no cambia
+
+Targets (sección 1), zoo de modelos (sección 2), pérdidas (sección 4), tests (sección 5),
+**umbral de 0,0044** (sección 6), regla de decisión de tres vías y universos de decisión
+(sección 7), doble versión de rancios con exigencia de coincidencia (sección 8), purga
+(sección 9) y qué se reporta (sección 10).
