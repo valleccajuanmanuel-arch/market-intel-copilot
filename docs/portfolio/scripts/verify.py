@@ -68,10 +68,16 @@ check(len(body) <= 2000, f"project_entry.md body: {len(body)} chars (limit 2,000
 
 art = read("article.md")
 words = len(re.findall(r"\b[\w'-]+\b", re.sub(r"!\[.*?\]\(.*?\)", "", art)))
-# Raised from 1,300 when the robustness section was added. That section is not padding: it
-# corrects the interpretation of the headline number, so the budget moved rather than the text
-# being squeezed to fit a limit set before the correction existed.
-check(900 <= words <= 1800, f"article.md: {words} words (target 900-1,800)")
+# Budget history, kept so the cap cannot drift silently:
+#   1,300 -> 1,800  the robustness section landed. It corrects the interpretation of the
+#                   headline number, so the budget moved rather than the correction being
+#                   squeezed to fit a limit set before it existed.
+#   1,800 -> 1,900  the Result section was rewritten to state the verdict at two levels of
+#                   evidence instead of leading with an inflated R2.
+# The rule: this cap moves only when a whole section of substance is added, never to absorb
+# drift. Both raises were checked against the alternative of cutting, and in each case cutting
+# would have removed a number or a caveat rather than padding.
+check(900 <= words <= 1900, f"article.md: {words} words (target 900-1,900)")
 
 # --------------------------------------------------------------------------- #
 print("\n[2] banned marketing vocabulary")

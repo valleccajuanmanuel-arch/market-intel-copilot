@@ -3,12 +3,15 @@
 **Does news sentiment improve volatility forecasting? A negative result.**
 
 I tested whether news sentiment, measured with FinBERT, improves next-day volatility forecasts
-beyond what price history already provides. It does not. This repository holds the data pipeline,
-the experiment, and the writeup.
+beyond what price history already provides. **Headline tone does not, and the test had the power
+to rule out an improvement worth caring about.** Sentiment built from full article text points
+the same way, but it exists in only one of the universes, where the evidence is far less precise.
 
 The result is negative on purpose. What the project demonstrates is the design: point-in-time
 discipline, an ablation that isolates each feature block, temporal validation, and a deliberate
-attempt to falsify my own conclusion across four asset universes — including a
+attempt to falsify my own conclusion — across **three** asset universes for the FinBERT block,
+plus a fourth, financials, where only the news-volume block could be tested because its FinBERT
+data does not exist. That includes a
 [pre-registered robustness study](#robustness-removing-the-window-overlap) that rebuilt the test
 on targets the original design had contaminated.
 
